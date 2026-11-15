@@ -199,6 +199,15 @@ function AdminNavContent({
                   Daily Services
                 </Link>
               )}
+              {canSee('Operation') && (
+                <Link
+                  onClick={onItemClick}
+                  className="inner_nav_items"
+                  href="/admin/operations/reports"
+                >
+                  Operations Reports
+                </Link>
+              )}
             </div>
           </div>
         )}

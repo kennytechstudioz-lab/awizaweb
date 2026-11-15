@@ -17,6 +17,7 @@ export interface Company {
   bankName: string
   authCode: string
   rate: number
+  operationEmails: string[]
 }
 
 export const CompanyEmpty = {
@@ -35,6 +36,7 @@ export const CompanyEmpty = {
   bankName: '',
   authCode: '',
   rate: 0,
+  operationEmails: [] as string[],
 }
 
 interface FetchResponse {
@@ -130,6 +132,9 @@ const CompanyStore = create<CompanyState>((set) => ({
             bankName: data.company.bankName ?? '',
             authCode: data.company.authCode ?? '',
             rate: data.company.rate ?? 0,
+            operationEmails: Array.isArray(data.company.operationEmails)
+              ? data.company.operationEmails
+              : [],
           },
           loading: false,
         })
@@ -186,6 +191,9 @@ const CompanyStore = create<CompanyState>((set) => ({
           bankName: data.company.bankName ?? '',
           authCode: data.company.authCode ?? '',
           rate: data.company.rate ?? 0,
+          operationEmails: Array.isArray(data.company.operationEmails)
+            ? data.company.operationEmails
+            : [],
         },
       })
     } else {

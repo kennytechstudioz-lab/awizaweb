@@ -11,10 +11,12 @@ import {
 import StatDuration from '@/components/Admin/StatDuration'
 import OperationOverlay from '../PopUps/OperationOverlay'
 import OperationStore from '@/src/zustand/Operation'
+import apiRequest from '@/lib/axios'
 
 const OperationsTable: React.FC = () => {
     const [page_size] = useState(20)
     const [sort] = useState('-createdAt')
+    const [sendingReport, setSendingReport] = useState(false)
     const { setMessage } = MessageStore()
     const {
         loading,
@@ -52,15 +54,59 @@ const OperationsTable: React.FC = () => {
         }
     }, [page, pathname, username, toDate, fromDate])
 
+    const handleSendOperationsReport = async () => {
+        try {
+            setSendingReport(true)
+            const dateParams = fromDate && toDate ? {
+                dateFrom: fromDate.toISOString(),
+                dateTo: toDate.toISOString()
+            } : {}
+            const response = await apiRequest('/operations/send-report', {
+                method: 'POST',
+                body: dateParams,
+                setMessage,
+            })
+            if (response?.data && (response.data as any).message) {
+                setMessage((response.data as any).message, true)
+            }
+        } catch (error: any) {
+            setMessage(error?.response?.data?.message || 'Failed to email operations report', false)
+        } finally {
+            setSendingReport(false)
+        }
+    }
+
     return (
         <>
-            <StatDuration
-                title={`Daily Operation Record`}
-                fromDate={fromDate}
-                toDate={toDate}
-                setFromDate={setFromDate}
-                setToDate={setToDate}
-            />
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <StatDuration
+                    title={`Daily Operation Record`}
+                    fromDate={fromDate}
+                    toDate={toDate}
+                    setFromDate={setFromDate}
+                    setToDate={setToDate}
+                />
+                <button
+                    type="button"
+                    disabled={sendingReport}
+                    onClick={handleSendOperationsReport}
+                    className="tableActions !w-auto !px-4 !h-[42px] flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-full shadow-md transition-all active:scale-95 cursor-pointer text-sm"
+                    title="Export all operations tables (Productions, Consumptions, Mortality, Services) to Excel and email to configured recipients"
+                >
+                    {sendingReport ? (
+                        <>
+                            <i className="bi bi-opencollective loading"></i>
+                            <span>Sending...</span>
+                        </>
+                    ) : (
+                        <>
+                            <i className="bi bi-file-earmark-excel text-lg"></i>
+                            <i className="bi bi-send"></i>
+                            <span>Email Operations Excel</span>
+                        </>
+                    )}
+                </button>
+            </div>
 
             <div className="overflow-auto mb-5">
                 {operations.length > 0 ? (

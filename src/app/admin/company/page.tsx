@@ -1,15 +1,21 @@
 'use client'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { appendForm } from '@/lib/helpers'
 import { validateInputs } from '@/lib/validation'
 import { AlartStore, MessageStore } from '@/src/zustand/notification/Message'
 import CompanyStore from '@/src/zustand/app/Company'
+import apiRequest from '@/lib/axios'
 
 const CreateCompany: React.FC = () => {
   const url = '/company/'
-  const { companyForm, loading, setForm, resetAll, updateItem } = CompanyStore()
+  const { companyForm, loading, setForm, resetAll, updateItem, getCompany } = CompanyStore()
   const { setMessage } = MessageStore()
   const { setAlert } = AlartStore()
+
+  useEffect(() => {
+    getCompany('/company', setMessage)
+  }, [])
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -257,6 +263,30 @@ const CreateCompany: React.FC = () => {
               placeholder="Enter 6-digit code"
             />
           </div>
+        </div>
+
+        {/* Operations Reports & Email Exports Link */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 mb-4 border border-[var(--border)] rounded bg-secondary-bg">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+              <i className="bi bi-file-earmark-spreadsheet text-xl"></i>
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-[var(--primaryTextColor)]">
+                Operations Reports & Export Notifications
+              </h4>
+              <p className="text-xs text-gray-500">
+                Manage report recipient emails, export Excel workbooks across all 4 operations collections, and track export logs.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/admin/operations/reports"
+            className="custom_btn !py-2 !px-4 text-xs bg-[var(--customColor)] text-white hover:opacity-90 flex items-center gap-1.5 shrink-0"
+          >
+            <span>Open Operations Reports</span>
+            <i className="bi bi-arrow-right"></i>
+          </Link>
         </div>
 
         <div className="flex flex-col mb-2">

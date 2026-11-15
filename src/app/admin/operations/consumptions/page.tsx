@@ -9,10 +9,12 @@ import StatDuration from '@/components/Admin/StatDuration'
 import ConsumptionForm from '@/components/Admin/PopUps/ConsumptionForm'
 import ConsumptionStore, { Consumption } from '@/src/zustand/Consumption'
 import PenStore from '@/src/zustand/Pen'
+import apiRequest from '@/lib/axios'
 
 const Consumptions: React.FC = () => {
   const [page_size] = useState(20)
   const [sort] = useState('-createdAt')
+  const [sendingReport, setSendingReport] = useState(false)
   const { setMessage } = MessageStore()
   const { setAlert } = AlartStore()
   const {
@@ -115,6 +117,28 @@ const Consumptions: React.FC = () => {
     setMessage('Consumption records exported successfully!', true)
   }
 
+  const handleSendOperationsReport = async () => {
+    try {
+      setSendingReport(true)
+      const dateParams = fromDate && toDate ? {
+        dateFrom: fromDate.toISOString(),
+        dateTo: toDate.toISOString()
+      } : {}
+      const response = await apiRequest('/operations/send-report', {
+        method: 'POST',
+        body: dateParams,
+        setMessage,
+      })
+      if (response?.data && (response.data as any).message) {
+        setMessage((response.data as any).message, true)
+      }
+    } catch (error: any) {
+      setMessage(error?.response?.data?.message || 'Failed to email operations report', false)
+    } finally {
+      setSendingReport(false)
+    }
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -127,6 +151,22 @@ const Consumptions: React.FC = () => {
         />
 
         <div className="flex gap-3">
+          <button
+            onClick={handleSendOperationsReport}
+            disabled={sendingReport}
+            className="tableActions !w-auto !px-3 !h-[45px] flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white border-none rounded-full shadow-md text-xs font-bold cursor-pointer transition-all active:scale-95"
+            title="Convert all 4 Operations tables (Productions, Consumptions, Mortality, Services) to Excel and email to configured recipients"
+          >
+            {sendingReport ? (
+              <i className="bi bi-opencollective loading"></i>
+            ) : (
+              <>
+                <i className="bi bi-file-earmark-excel text-lg"></i>
+                <i className="bi bi-send text-sm"></i>
+                <span className="hidden sm:inline">Email Excel Report</span>
+              </>
+            )}
+          </button>
           <button
             onClick={() => setShowConsumptionForm(!showConsumptionForm)}
             className="tableActions !w-[45px] !h-[45px] flex items-center justify-center bg-[var(--customColor)] text-white border-none rounded-full shadow-md transition-all hover:scale-105 active:scale-95"
