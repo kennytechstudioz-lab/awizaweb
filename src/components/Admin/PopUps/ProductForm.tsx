@@ -392,7 +392,7 @@ const ProductForm: React.FC = () => {
           {(productForm.type === 'Livestock' || productForm.isSelling) && (
             <div className="my-5 border-t border-[var(--border)] pt-5">
               <div className="font-bold text-[var(--customRedColor)] mb-4 flex items-center justify-between uppercase text-sm tracking-wide">
-                <div><i className="bi bi-diagram-3-fill mr-2"></i> Livestock Pen Distribution</div>
+                <div><i className="bi bi-diagram-3-fill mr-2"></i> {productForm.type === 'Livestock' ? 'Livestock Pen Distribution' : 'Pen Stock Distribution'}</div>
                 {productForm.isProducing && (
                   <div className="text-xs normal-case tracking-normal bg-[var(--customRedColor)]/10 px-3 py-1.5 rounded flex items-center">
                     <i className="bi bi-box-seam mr-2"></i> Total In Stock: <span className="ml-1 text-sm font-black">{productForm.units || 0}</span>
@@ -472,7 +472,15 @@ const ProductForm: React.FC = () => {
                         <tr key={idx} className="border-b border-[var(--border)] last:border-0 hover:bg-[var(--secondary)] transition-colors">
                           <td className="p-3">{row.penName}</td>
                           <td className="p-3 text-right font-bold">
-                            {row.units}
+                            {Number(productForm.unitPerPurchase) > 1 ? (
+                              <>
+                                {Math.floor(Math.round(Number(row.units) || 0) / Number(productForm.unitPerPurchase))} {productForm.purchaseUnit || 'Crate'}s{' '}
+                                {Math.round(Number(row.units) || 0) % Number(productForm.unitPerPurchase)} Pieces{' '}
+                                <span className="opacity-60 text-xs font-normal">({Math.round(Number(row.units) || 0)})</span>
+                              </>
+                            ) : (
+                              row.units
+                            )}
                           </td>
                           <td className="p-3 text-right">
                             {row.dateOfBirth ? new Date(row.dateOfBirth).toISOString().split('T')[0] : 'N/A'}
