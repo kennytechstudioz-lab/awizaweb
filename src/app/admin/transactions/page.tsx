@@ -79,7 +79,7 @@ const Transactions: React.FC = () => {
         if (productFilter === 'Fresh & Cracked Eggs') {
           filters += '&cartProducts.name[in]=Fresh Eggs,Cracked Fresh Eggs'
         } else if (productFilter === 'Empty Bag') {
-          filters += '&cartProducts.name[regex]=Empty Bag&cartProducts.name[options]=i'
+          filters += '&cartProducts.name[regex]=Empty (Bag|Sack)&cartProducts.name[options]=i'
         } else if (productFilter === 'Manure') {
           filters += '&cartProducts.name[regex]=Manure&cartProducts.name[options]=i'
         } else {
@@ -283,7 +283,7 @@ const Transactions: React.FC = () => {
             <option value="Fresh Eggs">Fresh Eggs</option>
             <option value="Cracked Fresh Eggs">Cracked Fresh Eggs</option>
             <option value="Fresh & Cracked Eggs">Fresh & Cracked Eggs</option>
-            <option value="Empty Bag">Empty Bag</option>
+            <option value="Empty Bag">Empty Bag / Sack</option>
             <option value="Manure">Manure</option>
           </select>
         </div>
