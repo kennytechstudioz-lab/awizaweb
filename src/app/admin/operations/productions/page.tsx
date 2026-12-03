@@ -166,15 +166,21 @@ const DailyProductions: React.FC = () => {
             <div className="text-right">
               <span className="text-2xl font-black text-[var(--customColor)]">
                 {activeCategory === 'Fresh Eggs' ? (
-                  <>
-                    {Math.floor(summary.totalQuantity / (operations[0]?.unitPerPurchase || 30))}{' '}
-                    <span className="text-xs font-bold opacity-60 uppercase">{operations[0]?.unitName || 'Crates'}</span>
-                    {' '}{summary.totalQuantity % (operations[0]?.unitPerPurchase || 30)}{' '}
-                    <span className="text-xs font-bold opacity-60 uppercase">Pieces</span>
-                  </>
+                  (() => {
+                    const summaryUPP = operations[0]?.unitPerPurchase || 30
+                    const safeTotalQty = Math.round(Number(summary.totalQuantity) || 0)
+                    return (
+                      <>
+                        {Math.floor(safeTotalQty / summaryUPP)}{' '}
+                        <span className="text-xs font-bold opacity-60 uppercase">{operations[0]?.unitName || 'Crates'}</span>
+                        {' '}{safeTotalQty % summaryUPP}{' '}
+                        <span className="text-xs font-bold opacity-60 uppercase">Pieces</span>
+                      </>
+                    )
+                  })()
                 ) : (
                   <>
-                    {summary.totalQuantity}{' '}
+                    {Math.round(Number(summary.totalQuantity) || 0)}{' '}
                     <span className="text-xs font-bold opacity-60 uppercase">{operations[0]?.unitName || 'Units'}</span>
                   </>
                 )}
@@ -200,14 +206,24 @@ const DailyProductions: React.FC = () => {
           onClick={() => {
             const headers = ['S/N', 'Pen', 'Staff', 'Breakdown', 'Total Units', 'Time', 'Date']
             const rows = operations.map((item, index) => {
-              const breakdown = item.productionData?.map(p => `${p.name}: ${p.units}`).join(' | ') || ''
-              const totalUnits = item.productionData?.reduce((acc: number, curr: any) => acc + (curr.units || 0), 0) || 0
+              const isEgg = item.productName?.toLowerCase().includes('egg') || item.unitName?.toLowerCase().includes('crate')
+              const uPP = item.unitPerPurchase || (isEgg ? 30 : 1)
+              const breakdown = item.productionData?.map(p => {
+                const safeUnits = Math.round(Number(p.units) || 0)
+                return uPP > 1
+                  ? `${p.name}: ${Math.floor(safeUnits / uPP)} ${item.unitName || 'Crate'} ${safeUnits % uPP} Pcs`
+                  : `${p.name}: ${safeUnits}`
+              }).join(' | ') || ''
+              const totalUnits = Math.round((item.productionData?.reduce((acc: number, curr: any) => acc + (Number(curr.units) || 0), 0) || 0) + (Number(item.quantity) || 0))
+              const formattedTotal = uPP > 1
+                ? `${Math.floor(totalUnits / uPP)} ${item.unitName || 'Crate'} ${totalUnits % uPP} Pcs (${totalUnits} pcs)`
+                : String(totalUnits)
               return [
                 String(index + 1),
                 item.pen || '',
                 item.staffName,
                 breakdown,
-                String(totalUnits),
+                formattedTotal,
                 formatTimeTo12Hour(item.createdAt),
                 formatDateToDDMMYY(item.createdAt)
               ]
@@ -275,7 +291,7 @@ const DailyProductions: React.FC = () => {
               {operations.map((item: any, index: number) => {
                 const isEgg = item.productName?.toLowerCase().includes('egg') || item.unitName?.toLowerCase().includes('crate');
                 const uPP = item.unitPerPurchase || (isEgg ? 30 : 1);
-                const totalUnits = (item.productionData?.reduce((acc: number, curr: any) => acc + (curr.units || 0), 0) || 0) + (Number(item.quantity) || 0)
+                const totalUnits = Math.round((item.productionData?.reduce((acc: number, curr: any) => acc + (Number(curr.units) || 0), 0) || 0) + (Number(item.quantity) || 0))
                 const isManure = !item.productionData || item.productionData.length === 0
                 return (
                   <tr
@@ -306,14 +322,15 @@ const DailyProductions: React.FC = () => {
                         <div className="max-w-[280px]">
                           <table className="min-w-full border-collapse">
                             <tbody>
-                              {item.productionData?.filter((prod: any) => prod.units > 0).map((prod: any, pIdx: number) => {
+                              {item.productionData?.filter((prod: any) => Number(prod.units) > 0).map((prod: any, pIdx: number) => {
+                                const safeUnits = Math.round(Number(prod.units) || 0)
                                 return (
                                   <tr key={pIdx} className="border-b border-dashed border-[var(--border)] last:border-0 hover:bg-[var(--secondary)] transition-colors">
                                     <td className="py-2 pr-3 break-words text-nowrap text-sm">{prod.name}</td>
                                     <td className="py-2 text-right text-[var(--customColor)] whitespace-nowrap">
-                                      {Math.floor(prod.units / uPP)}{' '}
+                                      {Math.floor(safeUnits / uPP)}{' '}
                                       {item.unitName}{' '}
-                                      {prod.units % uPP}{' Pieces'}
+                                      {safeUnits % uPP}{' Pieces'}
                                     </td>
                                   </tr>
                                 )

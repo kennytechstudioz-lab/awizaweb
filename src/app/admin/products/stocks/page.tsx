@@ -150,9 +150,17 @@ const Stocks: React.FC = () => {
                     )}
                   </td>
                   <td>
-                    {Math.floor(item.units / item.unitPerPurchase)}{' '}
-                    {item.purchaseUnit}{' '}
-                    {(item.units % item.unitPerPurchase)}{' Pieces'}
+                    {(() => {
+                      const safeUnits = Math.round(Number(item.units) || 0)
+                      const uPP = Number(item.unitPerPurchase) || 1
+                      return (
+                        <>
+                          {Math.floor(safeUnits / uPP)}{' '}
+                          {item.purchaseUnit}{' '}
+                          {safeUnits % uPP}{' Pieces'}
+                        </>
+                      )
+                    })()}
                   </td>
                   <td>
                     <div className="flex">

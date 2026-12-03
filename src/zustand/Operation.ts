@@ -293,18 +293,18 @@ const OperationStore = create<OperationState>((set) => ({
     },
 
     createOperation: async (url, body: any, setMessage, redirect) => {
+        // Handle injecting createdAt before sending or queuing offline
+        let finalBody = body;
+        if (body instanceof FormData) {
+            if (!body.has('createdAt')) body.append('createdAt', new Date().toISOString());
+        } else if (Array.isArray(body)) {
+            finalBody = body.map(item => ({ ...item, createdAt: item.createdAt || new Date() }));
+        } else {
+            finalBody = { ...body, createdAt: body.createdAt || new Date() };
+        }
+
         try {
             set({ loading: true })
-
-            // Handle injecting createdAt
-            let finalBody = body;
-            if (body instanceof FormData) {
-                if (!body.has('createdAt')) body.append('createdAt', new Date().toISOString());
-            } else if (Array.isArray(body)) {
-                finalBody = body.map(item => ({ ...item, createdAt: item.createdAt || new Date() }));
-            } else {
-                finalBody = { ...body, createdAt: body.createdAt || new Date() };
-            }
 
             const response = await apiRequest<FetchResponse>(url, {
                 method: 'POST',
@@ -324,9 +324,9 @@ const OperationStore = create<OperationState>((set) => ({
             if (!error.response || error.code === 'ECONNABORTED') {
                 const { offlineDb } = await import('@/lib/offlineDb');
 
-                let storageBody = body;
-                if (body instanceof FormData) {
-                    storageBody = Object.fromEntries(body.entries());
+                let storageBody = finalBody;
+                if (finalBody instanceof FormData) {
+                    storageBody = Object.fromEntries(finalBody.entries());
                 }
 
                 await offlineDb.saveRecord({

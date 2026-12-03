@@ -31,11 +31,38 @@ const ProductionForm: React.FC = () => {
     const { user } = AuthStore()
     const [submitting, setSubmitting] = useState(false)
 
-    const [productionValues, setProductionValues] = useState<Record<string, number>>({})
+    const [columnInputs, setColumnInputs] = useState<Record<string, { crates: string; pieces: string }>>({})
     const [currentColumns, setCurrentColumns] = useState<Column[]>([])
 
     const isDirectorOrDeveloper = user?.staffPositions?.includes('Director') || user?.staffPositions?.includes('Developer') || user?.staffPositions === 'Director' || user?.staffPositions === 'Developer'
     const selectedPenName = isDirectorOrDeveloper ? (operationForm.pen || user?.penHouse || "") : (user?.penHouse || "")
+
+    const selectedProduct = products.find((p: Product) => p._id === operationForm.productId)
+    const activeUPP = Number(selectedProduct?.unitPerPurchase || operationForm.unitPerPurchase) || 1
+
+    const splitUnitsToInputs = (
+        entries: { columnId: string; name: string; units: number }[] | undefined,
+        uPP: number
+    ) => {
+        const mapped: Record<string, { crates: string; pieces: string }> = {}
+        entries?.forEach(item => {
+            const safeUnits = Math.max(0, Math.round(Number(item.units) || 0))
+            if (uPP > 1) {
+                const crates = Math.floor(safeUnits / uPP)
+                const pieces = safeUnits % uPP
+                mapped[item.columnId] = {
+                    crates: crates > 0 ? String(crates) : '',
+                    pieces: pieces > 0 ? String(pieces) : '',
+                }
+            } else {
+                mapped[item.columnId] = {
+                    crates: safeUnits > 0 ? String(safeUnits) : '',
+                    pieces: '',
+                }
+            }
+        })
+        return mapped
+    }
 
     useEffect(() => {
         getPens('/pens', setMessage)
@@ -62,37 +89,50 @@ const ProductionForm: React.FC = () => {
         if (pen) {
             setForm('penId', pen._id)
             setCurrentColumns(pen.columns || [])
-            setProductionValues({}) // clear production values when pen changes
+            setColumnInputs({}) // clear production values when pen changes
         } else {
             setForm('penId', '')
             setCurrentColumns([])
-            setProductionValues({})
+            setColumnInputs({})
         }
     }
 
     useEffect(() => {
         if (operationForm._id) {
-            const initialValues: Record<string, number> = {}
-            operationForm.productionData?.forEach(item => {
-                initialValues[item.columnId] = item.units
-            })
-            setProductionValues(initialValues)
+            const recordUPP = Number(operationForm.unitPerPurchase) || activeUPP || 1
+            setColumnInputs(splitUnitsToInputs(operationForm.productionData, recordUPP))
         }
-    }, [operationForm])
+    }, [operationForm._id])
 
-    const handleUnitChange = (columnId: string, value: string) => {
-        const numValue = parseFloat(value) || 0
-        setProductionValues(prev => ({
+    const handleColumnInputChange = (
+        columnId: string,
+        field: 'crates' | 'pieces',
+        rawValue: string
+    ) => {
+        // Only allow non-negative whole integers (prevents decimals like 19.6 or 0.13)
+        const digitsOnly = rawValue.replace(/[^0-9]/g, '')
+        setColumnInputs(prev => ({
             ...prev,
-            [columnId]: numValue
+            [columnId]: {
+                crates: prev[columnId]?.crates || '',
+                pieces: prev[columnId]?.pieces || '',
+                [field]: digitsOnly,
+            },
         }))
+    }
+
+    const computeColumnTotalUnits = (columnId: string, uPP: number): number => {
+        const entry = columnInputs[columnId]
+        if (!entry) return 0
+        const crates = parseInt(entry.crates || '0', 10) || 0
+        const pieces = uPP > 1 ? (parseInt(entry.pieces || '0', 10) || 0) : 0
+        return uPP > 1 ? crates * uPP + pieces : crates
     }
 
     const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = e.target
         setForm(name as keyof Operation, value)
     }
-
 
     const handleProductSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const selectedId = e.target.value
@@ -101,7 +141,7 @@ const ProductionForm: React.FC = () => {
         // Reset manure-specific fields and production values when changing products
         setForm('quantity', '')
         setForm('unitName', '')
-        setProductionValues({})
+        setColumnInputs({})
 
         if (product) {
             setForm('productId', product._id)
@@ -125,7 +165,7 @@ const ProductionForm: React.FC = () => {
         const productionData = currentColumns.map(col => ({
             columnId: col._id,
             name: col.name,
-            units: productionValues[col._id] || 0
+            units: computeColumnTotalUnits(col._id, activeUPP)
         }))
 
         const payload: Partial<Operation> = {
@@ -134,6 +174,7 @@ const ProductionForm: React.FC = () => {
             livestock: 'Bird',
             pen: selectedPenName || '',
             penId: operationForm.penId || '',
+            unitPerPurchase: activeUPP,
             productionData,
             staffName: user?.fullName || 'Unknown',
             userId: user?._id || '',
@@ -163,11 +204,8 @@ const ProductionForm: React.FC = () => {
             })
             
             // Set production values
-            const newProdValues: Record<string, number> = {}
-            record.productionData.forEach(item => {
-                newProdValues[item.columnId] = item.units
-            })
-            setProductionValues(newProdValues)
+            const recordUPP = Number(record.unitPerPurchase) || 1
+            setColumnInputs(splitUnitsToInputs(record.productionData, recordUPP))
             setEditingPendingIndex(index)
             setMessage(`Editing Record ${index + 1}`, true)
         }
@@ -193,7 +231,7 @@ const ProductionForm: React.FC = () => {
         resetForm()
         setForm('pen', currentPen)
         setForm('penId', currentPenId)
-        setProductionValues({})
+        setColumnInputs({})
     }
 
     const handleSubmit = async () => {
@@ -324,29 +362,87 @@ const ProductionForm: React.FC = () => {
                             )
                         }
 
+                        const totalPreviewUnits = currentColumns.reduce(
+                            (sum, col) => sum + computeColumnTotalUnits(col._id, activeUPP),
+                            0
+                        )
+                        const unitLabel = operationForm.unitName || 'Crate'
+
                         return (
                             <div className="col-span-2 mt-2">
-                                <label className="label mb-2">Production Breakdown (Units)</label>
-                                <div className="grid grid-cols-2 gap-2 p-2 border border-[var(--border)] rounded">
+                                <label className="label mb-2">
+                                    {activeUPP > 1
+                                        ? `Production Breakdown (${unitLabel}s & Pieces — ${activeUPP} Pieces = 1 ${unitLabel})`
+                                        : `Production Breakdown (${operationForm.unitName || 'Units'})`}
+                                </label>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2 border border-[var(--border)] rounded">
                                     {currentColumns.length > 0 ? (
-                                        currentColumns.map((col) => (
-                                            <div key={col._id} className="flex flex-col">
-                                                <label className="text-xs font-semibold mb-1 opacity-70">{col.name}</label>
-                                                <input
-                                                    type="number"
-                                                    className="form-input !h-[40px]"
-                                                    placeholder="Units"
-                                                    value={productionValues[col._id] || ''}
-                                                    onChange={(e) => handleUnitChange(col._id, e.target.value)}
-                                                />
-                                            </div>
-                                        ))
+                                        currentColumns.map((col) => {
+                                            const entry = columnInputs[col._id] || { crates: '', pieces: '' }
+                                            return (
+                                                <div key={col._id} className="flex flex-col">
+                                                    <label className="text-xs font-semibold mb-1 opacity-70">{col.name}</label>
+                                                    {activeUPP > 1 ? (
+                                                        <div className="grid grid-cols-2 gap-1.5">
+                                                            <div className="flex flex-col">
+                                                                <span className="text-[10px] opacity-60 mb-0.5">{unitLabel}s</span>
+                                                                <input
+                                                                    type="number"
+                                                                    inputMode="numeric"
+                                                                    min="0"
+                                                                    step="1"
+                                                                    className="form-input !h-[38px] !mb-0"
+                                                                    placeholder="0"
+                                                                    value={entry.crates}
+                                                                    onChange={(e) => handleColumnInputChange(col._id, 'crates', e.target.value)}
+                                                                />
+                                                            </div>
+                                                            <div className="flex flex-col">
+                                                                <span className="text-[10px] opacity-60 mb-0.5">Pieces (0-{activeUPP - 1})</span>
+                                                                <input
+                                                                    type="number"
+                                                                    inputMode="numeric"
+                                                                    min="0"
+                                                                    max={activeUPP - 1}
+                                                                    step="1"
+                                                                    className="form-input !h-[38px] !mb-0"
+                                                                    placeholder="0"
+                                                                    value={entry.pieces}
+                                                                    onChange={(e) => handleColumnInputChange(col._id, 'pieces', e.target.value)}
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    ) : (
+                                                        <input
+                                                            type="number"
+                                                            inputMode="numeric"
+                                                            min="0"
+                                                            step="1"
+                                                            className="form-input !h-[40px]"
+                                                            placeholder={operationForm.unitName || 'Units'}
+                                                            value={entry.crates}
+                                                            onChange={(e) => handleColumnInputChange(col._id, 'crates', e.target.value)}
+                                                        />
+                                                    )}
+                                                </div>
+                                            )
+                                        })
                                     ) : (
                                         <div className="col-span-2 p-4 text-center text-[var(--text-secondary)] italic">
                                             No columns defined for the selected Pen.
                                         </div>
                                     )}
                                 </div>
+                                {currentColumns.length > 0 && (
+                                    <div className="mt-2 px-3 py-1.5 rounded bg-[var(--secondary)] text-xs flex items-center justify-between">
+                                        <span className="opacity-70 font-medium">Total Preview:</span>
+                                        <span className="font-bold text-[var(--success)]">
+                                            {activeUPP > 1
+                                                ? `${Math.floor(totalPreviewUnits / activeUPP)} ${unitLabel} ${totalPreviewUnits % activeUPP} Pieces (${totalPreviewUnits.toLocaleString()} pcs)`
+                                                : `${totalPreviewUnits.toLocaleString()} ${operationForm.unitName || 'Units'}`}
+                                        </span>
+                                    </div>
+                                )}
                             </div>
                         )
                     })()}
@@ -385,7 +481,10 @@ const ProductionForm: React.FC = () => {
                                         onClick={(e) => {
                                             e.stopPropagation()
                                             removePendingOperation(index)
-                                            if (editingPendingIndex === index) resetForm()
+                                            if (editingPendingIndex === index) {
+                                                resetForm()
+                                                setColumnInputs({})
+                                            }
                                         }}
                                         className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-4 h-4 flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
                                     >
@@ -419,7 +518,10 @@ const ProductionForm: React.FC = () => {
                             {editingPendingIndex !== null && (
                                 <button
                                     className="custom_btn bg-gray-500 !text-white"
-                                    onClick={() => resetForm()}
+                                    onClick={() => {
+                                        resetForm()
+                                        setColumnInputs({})
+                                    }}
                                     type="button"
                                 >
                                     Cancel
