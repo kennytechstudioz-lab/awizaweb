@@ -323,3 +323,84 @@ export const validateUsername = (username: string) => {
     }
   }
 }
+
+export const formatStockUnits = (
+  rawUnits: number | undefined | null,
+  unitPerPurchase?: number,
+  purchaseUnit?: string
+): string => {
+  if (rawUnits === undefined || rawUnits === null || isNaN(Number(rawUnits))) {
+    return '—'
+  }
+  const safeUnits = Math.max(0, Math.round(Number(rawUnits)))
+  const uPP = Number(unitPerPurchase) || 1
+  const unitLabel = purchaseUnit || 'Unit'
+
+  if (uPP > 1) {
+    const major = Math.floor(safeUnits / uPP)
+    const rem = safeUnits % uPP
+    const majorLabel =
+      major === 1 || /s$|\(s\)$/i.test(unitLabel) ? unitLabel : `${unitLabel}s`
+    return rem > 0
+      ? `${major.toLocaleString()} ${majorLabel} ${rem} Pcs`
+      : `${major.toLocaleString()} ${majorLabel}`
+  }
+
+  const label =
+    safeUnits === 1 || /s$|\(s\)$/i.test(unitLabel)
+      ? unitLabel
+      : `${unitLabel}s`
+  return `${safeUnits.toLocaleString()} ${label}`
+}
+
+export const getTransactionItemStock = (
+  item: {
+    units?: number
+    cartUnits?: number
+    unitPerPurchase?: number
+    previousStock?: number
+    currentStock?: number
+  },
+  options: { isSale: boolean; isApproved?: boolean }
+): { previousStock: number | null; currentStock: number | null } => {
+  const uPP = Number(item.unitPerPurchase) || 1
+  const qtyUnits = (Number(item.cartUnits) || 0) * uPP
+  const isApproved = options.isApproved !== false
+
+  const hasExplicitPrev =
+    item.previousStock !== undefined &&
+    item.previousStock !== null &&
+    !isNaN(Number(item.previousStock))
+  const hasExplicitCurr =
+    item.currentStock !== undefined &&
+    item.currentStock !== null &&
+    !isNaN(Number(item.currentStock))
+
+  let previousStock: number | null = null
+  if (hasExplicitPrev) {
+    previousStock = Number(item.previousStock)
+  } else if (
+    item.units !== undefined &&
+    item.units !== null &&
+    !isNaN(Number(item.units))
+  ) {
+    previousStock = Number(item.units)
+  } else if (!options.isSale) {
+    previousStock = 0
+  }
+
+  let currentStock: number | null = null
+  if (hasExplicitCurr) {
+    currentStock = Number(item.currentStock)
+  } else if (previousStock !== null) {
+    if (options.isSale) {
+      currentStock = isApproved
+        ? Math.max(0, previousStock - qtyUnits)
+        : previousStock
+    } else {
+      currentStock = previousStock + qtyUnits
+    }
+  }
+
+  return { previousStock, currentStock }
+}

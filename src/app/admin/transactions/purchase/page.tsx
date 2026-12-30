@@ -7,7 +7,9 @@ import LinkedPagination from '@/components/Admin/LinkedPagination'
 import {
   formatDateToDDMMYY,
   formatMoney,
+  formatStockUnits,
   formatTimeTo12Hour,
+  getTransactionItemStock,
 } from '@/lib/helpers'
 import StatDuration from '@/components/Admin/StatDuration'
 import TransactionStore, { TransactionEmpty } from '@/src/zustand/Transaction'
@@ -119,7 +121,7 @@ const PurchaseTransactions: React.FC = () => {
                 <th>Amount</th>
                 <th>Payment</th>
                 <th>Time</th>
-                <th>Remark</th>
+                <th>Stock</th>
               </tr>
             </thead>
             <tbody>
@@ -188,7 +190,56 @@ const PurchaseTransactions: React.FC = () => {
                     {formatTimeTo12Hour(item.createdAt)} <br />
                     {formatDateToDDMMYY(item.createdAt)}
                   </td>
-                  <td className="max-w-[120px]">{item.remark}</td>
+                  <td>
+                    {(() => {
+                      const items = item.product
+                        ? [item.product]
+                        : item.cartProducts && item.cartProducts.length > 0
+                        ? item.cartProducts
+                        : []
+                      if (items.length === 0) return <span className="text-xs opacity-60">—</span>
+                      return (
+                        <div className="flex flex-col gap-1.5">
+                          {items.map((p: any, i: number) => {
+                            const { previousStock, currentStock } = getTransactionItemStock(p, {
+                              isSale: false,
+                            })
+                            return (
+                              <div
+                                key={i}
+                                className={`flex flex-col leading-tight ${
+                                  items.length > 1
+                                    ? 'border-b border-dashed border-[var(--border)] pb-1 last:border-0 last:pb-0'
+                                    : ''
+                                }`}
+                              >
+                                {items.length > 1 && (
+                                  <span
+                                    className="text-[10px] opacity-65 truncate max-w-[160px]"
+                                    title={p.name}
+                                  >
+                                    {p.name}
+                                  </span>
+                                )}
+                                <div className="text-xs text-[var(--text-secondary)] whitespace-nowrap">
+                                  <span className="opacity-65 mr-1">Prev:</span>
+                                  <span>
+                                    {formatStockUnits(previousStock, p.unitPerPurchase, p.purchaseUnit)}
+                                  </span>
+                                </div>
+                                <div className="text-xs font-semibold text-[var(--success)] whitespace-nowrap">
+                                  <span className="opacity-75 font-normal mr-1">Curr:</span>
+                                  <span>
+                                    {formatStockUnits(currentStock, p.unitPerPurchase, p.purchaseUnit)}
+                                  </span>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )
+                    })()}
+                  </td>
                 </tr>
               ))}
             </tbody>

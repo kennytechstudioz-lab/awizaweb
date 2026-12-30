@@ -73,6 +73,8 @@ export interface Product {
   unitPerPurchase: number
   percentageProduction: number
   units: number
+  previousStock?: number
+  currentStock?: number
   costPrice: number
   price: number
   adjustedPrice: number

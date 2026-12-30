@@ -7,7 +7,9 @@ import LinkedPagination from '@/components/Admin/LinkedPagination'
 import {
   formatDateToDDMMYY,
   formatMoney,
+  formatStockUnits,
   formatTimeTo12Hour,
+  getTransactionItemStock,
 } from '@/lib/helpers'
 import StatDuration from '@/components/Admin/StatDuration'
 import TransactionStore, {
@@ -221,19 +223,34 @@ const Transactions: React.FC = () => {
       return
     }
 
-    const headers = ['S/N', 'Customer', 'Phone', 'Staff', 'Invoice', 'Amount', 'Status', 'Payment', 'Time', 'Date']
-    const rows = trx.map((item, index) => [
-      String(index + 1),
-      item.fullName,
-      item.phone,
-      item.staffName,
-      item.invoiceNumber,
-      String(item.totalAmount),
-      item.status ? 'Paid' : 'Pending',
-      item.payment,
-      formatTimeTo12Hour(item.createdAt),
-      formatDateToDDMMYY(item.createdAt)
-    ])
+    const headers = ['S/N', 'Customer', 'Phone', 'Staff', 'Invoice', 'Amount', 'Status', 'Payment', 'Time', 'Date', 'Previous Stock', 'Current Stock']
+    const rows = trx.map((item, index) => {
+      const prevStocks = item.cartProducts.map((p) => {
+        const { previousStock } = getTransactionItemStock(p, { isSale: true, isApproved: item.status })
+        const label = formatStockUnits(previousStock, p.unitPerPurchase, p.purchaseUnit)
+        return item.cartProducts.length > 1 ? `${p.name}: ${label}` : label
+      }).join(' | ')
+      const currStocks = item.cartProducts.map((p) => {
+        const { currentStock } = getTransactionItemStock(p, { isSale: true, isApproved: item.status })
+        const label = formatStockUnits(currentStock, p.unitPerPurchase, p.purchaseUnit)
+        return item.cartProducts.length > 1 ? `${p.name}: ${label}` : label
+      }).join(' | ')
+
+      return [
+        String(index + 1),
+        item.fullName,
+        item.phone,
+        item.staffName,
+        item.invoiceNumber,
+        String(item.totalAmount),
+        item.status ? 'Paid' : 'Pending',
+        item.payment,
+        formatTimeTo12Hour(item.createdAt),
+        formatDateToDDMMYY(item.createdAt),
+        prevStocks,
+        currStocks,
+      ]
+    })
 
     const csvContent = [headers, ...rows]
       .map(e => e.map(val => `"${String(val).replace(/"/g, '""')}"`).join(","))
@@ -339,7 +356,7 @@ const Transactions: React.FC = () => {
                 <th>Amount</th>
                 <th>Status</th>
                 <th>Time</th>
-                <th>Remark</th>
+                <th>Stock</th>
               </tr>
             </thead>
             <tbody>
@@ -462,7 +479,52 @@ const Transactions: React.FC = () => {
                     {formatTimeTo12Hour(item.createdAt)} <br />
                     {formatDateToDDMMYY(item.createdAt)}
                   </td>
-                  <td className="max-w-[120px]">{item.remark}</td>
+                  <td>
+                    <div className="flex flex-col gap-1.5">
+                      {item.cartProducts.map((p, i) => {
+                        const { previousStock, currentStock } = getTransactionItemStock(p, {
+                          isSale: true,
+                          isApproved: item.status,
+                        })
+                        return (
+                          <div
+                            key={i}
+                            className={`flex flex-col leading-tight ${
+                              item.cartProducts.length > 1
+                                ? 'border-b border-dashed border-[var(--border)] pb-1 last:border-0 last:pb-0'
+                                : ''
+                            }`}
+                          >
+                            {item.cartProducts.length > 1 && (
+                              <span
+                                className="text-[10px] opacity-65 truncate max-w-[160px]"
+                                title={p.name}
+                              >
+                                {p.name}
+                              </span>
+                            )}
+                            <div className="text-xs text-[var(--text-secondary)] whitespace-nowrap">
+                              <span className="opacity-65 mr-1">Prev:</span>
+                              <span>
+                                {formatStockUnits(previousStock, p.unitPerPurchase, p.purchaseUnit)}
+                              </span>
+                            </div>
+                            <div
+                              className={`text-xs font-semibold whitespace-nowrap ${
+                                item.status ? 'text-[var(--success)]' : 'text-[var(--customColor)]'
+                              }`}
+                            >
+                              <span className="opacity-75 font-normal mr-1">Curr:</span>
+                              <span>
+                                {formatStockUnits(currentStock, p.unitPerPurchase, p.purchaseUnit)}
+                                {!item.status ? ' (Pending)' : ''}
+                              </span>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
