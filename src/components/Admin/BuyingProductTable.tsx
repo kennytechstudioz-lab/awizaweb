@@ -2,7 +2,7 @@
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
 import { useParams, usePathname } from 'next/navigation'
-import { formatMoney } from '@/lib/helpers'
+import { formatMoney, formatStockUnits } from '@/lib/helpers'
 import LinkedPagination from '@/components/Admin/LinkedPagination'
 import ProductStore, { Product } from '@/src/zustand/Product'
 import { AuthStore } from '@/src/zustand/user/AuthStore'
@@ -188,6 +188,7 @@ const BuyingProductTable: React.FC<BuyingProductTableProps> = ({ type }) => {
               <th className="p-3 whitespace-nowrap text-sm">Product Name</th>
               <th className="p-3 whitespace-nowrap text-sm">Type</th>
               <th className="p-3 whitespace-nowrap text-right text-sm">Price (₦)</th>
+              <th className="p-3 whitespace-nowrap text-right text-sm">Stock</th>
               <th className="p-3 whitespace-nowrap text-sm">Supplier</th>
               <th className="p-3 whitespace-nowrap text-right text-sm">Action</th>
             </tr>
@@ -227,6 +228,9 @@ const BuyingProductTable: React.FC<BuyingProductTableProps> = ({ type }) => {
                 </td>
                 <td className="p-3 text-right font-medium">
                   {formatMoney(item.costPrice)}
+                </td>
+                <td className="p-3 text-right font-semibold whitespace-nowrap text-[var(--success)]">
+                  {formatStockUnits(item.units, item.unitPerPurchase, item.purchaseUnit)}
                 </td>
                 <td className="p-3 leading-tight">
                   <div className="font-medium">{item.supName}</div>
